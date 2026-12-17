@@ -6,6 +6,97 @@ An end-to-end Python and SQL data engineering pipeline simulating multi-source r
 
 ---
 
+## Local Pipeline Architecture
+
+```mermaid
+flowchart TD
+
+subgraph group_generation["Feed generation"]
+  node_generator["Synthetic feed generator<br/>[generate_data.py]"]
+  node_rawfeeds["Raw POS and syndicated feeds"]
+end
+
+subgraph group_etl["ETL and quality"]
+  node_etlrun["ETL orchestrator<br/>[etl_pipeline.py]"]
+  node_quality["POS cleaning and reconciliation<br/>[etl_pipeline.py]"]
+  node_syndclean["Syndicated feed upsert<br/>[etl_pipeline.py]"]
+  node_curated["Curated sales feeds"]
+  node_quarantine["Rejected and return rows"]
+  node_recon["Reconciliation report"]
+end
+
+subgraph group_analytics["Business analytics"]
+  node_analysisrun["Analytics runner<br/>[analysis.py]"]
+  node_rca["Root cause analysis<br/>[analysis.py]"]
+  node_pareto["SKU and store Pareto<br/>[analysis.py]"]
+  node_anomaly["Weekly anomaly detection<br/>[analysis.py]"]
+  node_mmm["MMM weekly aggregates<br/>[analysis.py]"]
+  node_analysisreports["Analysis reports"]
+end
+
+subgraph group_serving["SQL and BI"]
+  node_schema[("Dimensional star schema<br/>[schema.sql]")]
+  node_sqlanalytics["SQL analytical queries<br/>[analytics.sql]"]
+  node_scorecard["Power BI scorecard"]
+end
+
+node_analyst(("Analyst"))
+node_businessuser(("Business user"))
+
+node_analyst -->|"runs"| node_generator
+node_generator -->|"writes"| node_rawfeeds
+node_analyst -->|"runs"| node_etlrun
+node_etlrun -->|"loads"| node_rawfeeds
+node_etlrun -->|"calls"| node_quality
+node_etlrun -->|"calls"| node_syndclean
+node_quality -->|"writes"| node_quarantine
+node_quality -->|"produces"| node_curated
+node_syndclean -->|"produces"| node_curated
+node_etlrun -->|"writes"| node_recon
+node_analyst -->|"runs"| node_analysisrun
+node_analysisrun -->|"loads"| node_curated
+node_analysisrun -->|"calls"| node_rca
+node_analysisrun -->|"calls"| node_pareto
+node_analysisrun -->|"calls"| node_anomaly
+node_analysisrun -->|"calls"| node_mmm
+node_rca -->|"writes"| node_analysisreports
+node_pareto -->|"writes"| node_analysisreports
+node_anomaly -->|"writes"| node_analysisreports
+node_mmm -->|"writes"| node_analysisreports
+node_curated -.->|"modeled as"| node_schema
+node_schema -.->|"queried by"| node_sqlanalytics
+node_curated -->|"feeds"| node_scorecard
+node_businessuser -->|"views"| node_scorecard
+
+click node_generator "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/generate_data.py](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/generate_data.py)"
+click node_etlrun "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/etl_pipeline.py](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/etl_pipeline.py)"
+click node_quality "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/etl_pipeline.py](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/etl_pipeline.py)"
+click node_syndclean "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/etl_pipeline.py](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/etl_pipeline.py)"
+click node_recon "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/reports/reconciliation_report.json](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/reports/reconciliation_report.json)"
+click node_analysisrun "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/analysis.py](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/analysis.py)"
+click node_rca "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/analysis.py](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/analysis.py)"
+click node_pareto "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/analysis.py](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/analysis.py)"
+click node_anomaly "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/analysis.py](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/analysis.py)"
+click node_mmm "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/analysis.py](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/src/analysis.py)"
+click node_schema "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/sql/schema.sql](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/sql/schema.sql)"
+click node_sqlanalytics "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/sql/analytics.sql](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/sql/analytics.sql)"
+click node_scorecard "[https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/powerbi/consumer_healthcare_scorecard.pbix](https://github.com/kherahimanshu255/consumer-healthcare-etl/blob/main/powerbi/consumer_healthcare_scorecard.pbix)"
+
+classDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
+classDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f
+classDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
+classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
+classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
+
+class node_generator,node_rawfeeds,node_businessuser toneBlue
+class node_etlrun,node_quality,node_syndclean,node_curated,node_quarantine,node_recon toneAmber
+class node_analysisrun,node_rca,node_pareto,node_anomaly,node_mmm,node_analysisreports toneMint
+class node_schema,node_sqlanalytics,node_scorecard toneRose
+class node_analyst toneIndigo
+```
+
+---
+
 ## Verified Pipeline Results (Latest Run)
 
 | Metric | Value |
