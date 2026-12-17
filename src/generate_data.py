@@ -191,11 +191,11 @@ def generate_syndicated_sellout(
         }
     )
 
-    # Inject retrospective restatements for earlier weeks
+    # Inject retrospective restatements for earlier weeks (assigned back to ext_sellout_value)
     restatement_sample = weekly.sample(n=min(120, len(weekly)), random_state=99).copy()
+    restatement_multiplier = rng.uniform(0.95, 1.08, size=len(restatement_sample))
     restatement_sample["ext_sellout_value"] = np.round(
-        restatement_sample["ext_sellout_value"]
-        * rng.uniform(0.95, 1.08, size=len(restatement_sample)),
+        restatement_sample["ext_sellout_value"] * restatement_multiplier,
         2,
     )
     restatement_sample["restatement_version"] = 2
