@@ -1,0 +1,11 @@
+{
+  "executive_kpis": {
+    "total_pos_sellout_revenue": 128199145.47,
+    "yoy_revenue_growth_2025_vs_2024_pct": -1.26,
+    "data_quality_pass_rate_pct": 99.18,
+    "syndicated_vs_pos_variance_pct": -1.64,
+    "reconciliation_variance_pct": 0.0,
+    "upserted_syndicated_revenue": 126091694.7,
+    "syndicated_restatements_merged": 120
+  }
+}
