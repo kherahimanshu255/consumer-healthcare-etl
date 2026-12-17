@@ -1,0 +1,17 @@
+{
+  "store_pos_sales": {
+    "rows": 110350,
+    "raw_revenue_sum": 128861663.3,
+    "raw_units_sum": 629321.0
+  },
+  "syndicated_sellout_feed": {
+    "rows": 2240,
+    "raw_ext_sellout_value_sum": 132997362.47
+  },
+  "product_sku_hierarchy": {
+    "rows": 12
+  },
+  "store_region_master": {
+    "rows": 60
+  }
+}
