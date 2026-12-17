@@ -1,0 +1,24 @@
+{
+  "pos_reconciliation": {
+    "raw_rows": 110350,
+    "loaded_clean_rows": 109442,
+    "return_anomaly_rows": 160,
+    "quarantined_rows": 399,
+    "duplicates_dropped": 349,
+    "row_balance_diff": 0,
+    "raw_revenue_sum": 128861663.3,
+    "clean_loaded_revenue_sum": 128199145.47,
+    "returns_revenue_sum": -205535.95,
+    "quarantined_revenue_sum": 457190.3,
+    "duplicates_revenue_sum": 410863.48,
+    "revenue_variance_pct": 0.0,
+    "within_0_01_pct_tolerance": true
+  },
+  "syndicated_reconciliation": {
+    "raw_rows": 2240,
+    "upserted_clean_rows": 2120,
+    "retrospective_restatements_merged": 120,
+    "raw_ext_sellout_value_sum": 132997362.47,
+    "upserted_sellout_value_sum": 126091694.7
+  }
+}

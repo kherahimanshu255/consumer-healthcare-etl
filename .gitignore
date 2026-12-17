@@ -1,0 +1,7 @@
+@"
+.venv/
+__pycache__/
+*.pyc
+data/raw/*.csv
+data/quarantine/*.csv
+"@ | Out-File -FilePath .gitignore -Encoding utf8
