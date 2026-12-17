@@ -1,0 +1,13 @@
+sku_code,brand,category,total_revenue,total_units,sku_rank,sku_pct_rank,rev_share_pct,cum_rev_share_pct,is_vital_few_80_20
+SKU_DG_001,GutBalance,Digestive Health,19516540.27,48057,1,8.33,15.22,15.22,True
+SKU_VT_001,VitaCore,Vitamins,17289962.1,51126,2,16.67,13.49,28.71,True
+SKU_VT_003,SunShield,Vitamins,15651433.8,52197,3,25.0,12.21,40.92,True
+SKU_VT_002,VitaCore,Vitamins,14386612.0,53234,4,33.33,11.22,52.14,True
+SKU_PR_003,BodyMend,Pain Relief,11255248.12,48710,5,41.67,8.78,60.92,True
+SKU_CF_002,ClearBreath,Cold & Flu,10063844.52,59751,6,50.0,7.85,68.77,True
+SKU_CF_001,ClearBreath,Cold & Flu,8616661.99,59392,7,58.33,6.72,75.49,True
+SKU_PR_002,ReliefEase,Pain Relief,8616002.84,48344,8,66.67,6.72,82.21,False
+SKU_SK_001,DermaGuard,Skin & Wound Care,6571952.44,48584,9,75.0,5.13,87.34,False
+SKU_PR_001,ReliefEase,Pain Relief,5656538.21,49083,10,83.33,4.41,91.75,False
+SKU_CF_003,ThroatCalm,Cold & Flu,5416820.77,59074,11,91.67,4.23,95.98,False
+SKU_DG_002,GutBalance,Digestive Health,5157528.41,48463,12,100.0,4.02,100.0,False
