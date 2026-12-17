@@ -1,6 +1,25 @@
-# consumer-healthcare-etl# Consumer Healthcare POS & Syndicated Sell-Out ETL Pipeline (with Azure Architecture & BI Migration)
+# Consumer Healthcare POS & Syndicated Sell-Out ETL Pipeline
 
-An end-to-end Python and SQL data engineering project simulating multi-source retail ingestion for Consumer Healthcare across 2 years of weekly/daily operations. It generates messy synthetic POS and syndicated sell-out feeds, enforces automated completeness, deduplication, return/anomaly separation, and idempotent retrospective restatement upserts, reconciles source-to-target counts and revenue totals, models a star schema, runs analytical diagnostics (RCA, 80/20 Pareto, z-score benchmarking, MMM-ready weekly tables), and bridges Tableau calculations to Power BI DAX[cite: 6].
+An end-to-end Python and SQL data engineering pipeline simulating multi-source retail ingestion across two years of Consumer Healthcare sales. It ingests messy store-level POS transactions and external syndicated sell-out feeds, enforces automated data quality and reconciliation checks, models a dimensional star schema, runs analytical diagnostics (RCA, 80/20 Pareto, z-score anomaly detection, MMM-ready aggregates), and bridges Tableau calculations to Power BI DAX.
+
+**Tech Stack:** Python (`pandas`, `numpy`, `sqlalchemy`, `matplotlib`) · SQL (Star Schema, Window Functions) · Power BI (DAX) / Tableau · Git · Azure *(Target Conceptual Architecture)*
+
+---
+
+## Verified Pipeline Results (Latest Run)
+
+| Metric | Value |
+| --- | --- |
+| Raw POS Transactions Ingested | 110,350 |
+| Clean Loaded Transactions | 109,442 (`99.18%` pass rate) |
+| Quarantined (Missing Keys / Invalid Dates) | 399 |
+| Return / Negative-Value Exceptions | 160 |
+| Exact Duplicate `txn_id` Dropped | 349 |
+| Row Balance Difference | `0` |
+| Revenue Reconciliation Variance | `0.0%` (`< 0.01%` threshold) |
+| Syndicated Restatements Merged (Idempotent Upsert) | 120 (`2,240` → `2,120` rows) |
+| Total POS Sell-Out Revenue | 128,199,145.47 |
+| Syndicated vs. POS Variance | `-1.64%` |
 
 ---
 
@@ -9,8 +28,8 @@ An end-to-end Python and SQL data engineering project simulating multi-source re
 ```text
 ├── data/
 │   ├── raw/                  # Raw CSV feeds generated locally (gitignored)
-│   ├── quarantine/           # Rejected rows & return/negative-value exceptions (gitignored)
-│   └── curated/              # Cleaned POS & upserted syndicated datasets (gitignored)
+│   ├── quarantine/           # Rejected rows & return anomalies (gitignored)
+│   └── curated/              # Cleaned POS & upserted syndicated feeds (gitignored)
 ├── docs/
 │   └── tableau_to_dax.md     # Tableau-to-Power BI (DAX) calculation translation guide
 ├── reports/
@@ -32,59 +51,52 @@ An end-to-end Python and SQL data engineering project simulating multi-source re
 
 ---
 
-## Pipeline Overview & Engineering Highlights
+## Key Components
 
-- **Multi-Source Synthetic Feeds (`src/generate_data.py`):** Generates `store_pos_sales.csv` (110k+ rows across 2 years), `syndicated_sellout_feed.csv` (external Nielsen/IQVIA/IRI-style schema, reporting lags, and retrospective restatements), `product_sku_hierarchy.csv` (SKU -> brand -> sub-category -> category), and `store_region_master.csv` (store -> city -> region -> channel) with intentional flaws (duplicate `txn_id`, null keys, mixed date formats, negative units/revenue, and revenue spikes)[cite: 6].
-- **ETL, Data Quality & Reconciliation (`src/etl_pipeline.py`):** Standardizes dates to ISO-8601 (`YYYY-MM-DD`), quarantines missing primary/join keys or invalid dates (`data/quarantine/rejected_rows.csv`), drops duplicate `txn_id` rows while tracking their revenue impact, separates negative quantities/revenue into `data/quarantine/return_anomalies.csv`, applies idempotent version-aware upserts on syndicated feeds (`week_start_date + region + category`), and emits `reports/reconciliation_report.json`[cite: 6].
-- **Star Schema & SQL Analytics (`sql/schema.sql`, `sql/analytics.sql`):** Defines `dim_product`, `dim_store`, `dim_date`, `fact_pos_sales`, `fact_syndicated_sellout`, and append-only `audit_pipeline_runs`, paired with multi-table joins, `LAG` / `RANK` / rolling window queries, and POS-vs-syndicated variance queries[cite: 6].
-- **Analytics & Modeling Prep (`src/analysis.py`):** Decomposes `>15%` weekly category-region shifts into volume, price, and promo/distribution effects; computes SKU and store 80/20 Pareto rankings; flags rolling z-score demand anomalies (`|z| >= 2.0`); and exports a weekly brand/region table formatted for Marketing Mix Modeling (MMM)[cite: 6].
-- **BI Scorecard & DAX Translation (`src/bi_scorecard.py`, `docs/tableau_to_dax.md`):** Generates executive KPIs and a preview chart (`reports/bi_validation_scorecard.png`) alongside DAX equivalents for YoY growth, revenue share/Pareto, and 4-week rolling averages[cite: 6].
+- **Multi-Source Synthetic Data (`src/generate_data.py`):** Generates `store_pos_sales.csv` (110k+ rows), `syndicated_sellout_feed.csv` (external provider schema with reporting lags and retrospective restatements), `product_sku_hierarchy.csv`, and `store_region_master.csv` with intentional data flaws (duplicate IDs, null keys, mixed date formats, negative quantities/revenue, and price spikes).
+- **ETL & Data Quality Engine (`src/etl_pipeline.py`):** Standardizes dates to ISO-8601 (`YYYY-MM-DD`), quarantines missing primary/join keys and invalid dates, deduplicates `txn_id` while tracking removed revenue, isolates negative returns into an exception file, performs version-aware idempotent upserts (`week_start_date + region + category`), and writes `reports/reconciliation_report.json`.
+- **Star Schema & SQL Analytics (`sql/schema.sql`, `sql/analytics.sql`):** Defines `dim_product`, `dim_store`, `dim_date`, `fact_pos_sales`, `fact_syndicated_sellout`, and append-only `audit_pipeline_runs`, alongside multi-table joins, `LAG` / `RANK` / 4-week rolling averages, and POS-vs-syndicated variance queries.
+- **Analytics & Modeling Prep (`src/analysis.py`):** Decomposes `>15%` weekly category-region revenue shifts into volume, price, and promo/distribution effects; ranks SKUs and stores for 80/20 Pareto prioritization; flags rolling 8-week z-score anomalies (`|z| >= 2.0`); and exports a weekly brand/region table ready for Marketing Mix Modeling (MMM).
+- **BI Validation Scorecard (`src/bi_scorecard.py`):** Outputs executive KPIs (`reports/bi_validation_scorecard.json`) and a visual scorecard (`reports/bi_validation_scorecard.png`).
 
 ![BI Validation Scorecard](reports/bi_validation_scorecard.png)
 
 ---
 
-## Tableau to Power BI (DAX) Summary
+## Tableau to Power BI (DAX) Translation
 
-Full formulas and notes are documented in [docs/tableau_to_dax.md](docs/tableau_to_dax.md)[cite: 6]:
+Full formulas and implementation notes live in [docs/tableau_to_dax.md](docs/tableau_to_dax.md).
 
 | Metric | Tableau Concept | Power BI DAX Pattern |
 | --- | --- | --- |
-| YoY Sales Growth | `LOOKUP(SUM([Revenue]), -52)` delta ratio | `DIVIDE` with `SAMEPERIODLASTYEAR(dim_date[Date])`[cite: 6] |
-| SKU / Category Share | `{FIXED ... : SUM([Revenue])} / {SUM([Revenue])}` | `DIVIDE([Total Revenue], CALCULATE([Total Revenue], ALL(...)))`[cite: 6] |
-| 4-Week Rolling Avg | `WINDOW_AVG(SUM([Revenue]), -3, 0)` | `AVERAGEX` over `VALUES(dim_date[Week])` within `DATESINPERIOD`[cite: 6] |
+| YoY Sales Growth | `LOOKUP(SUM([Revenue]), -52)` delta ratio | `DIVIDE` with `SAMEPERIODLASTYEAR(dim_date[Date])` |
+| SKU / Category Share | `{FIXED ... : SUM([Revenue])} / {SUM([Revenue])}` | `DIVIDE([Total Revenue], CALCULATE([Total Revenue], ALL(...)))` |
+| 4-Week Rolling Avg | `WINDOW_AVG(SUM([Revenue]), -3, 0)` | `AVERAGEX` over `VALUES(dim_date[Week])` within `DATESINPERIOD` |
 
 ---
 
-## Target Production Azure Architecture (Conceptual Mapping)
+## Target Production Azure Architecture (Conceptual)
 
-> **Note:** This section maps the local Python/SQL reference pipeline to a target Microsoft Azure architecture for cloud design discussions—it is a conceptual architecture blueprint rather than a claim of live cloud deployment[cite: 6].
+This blueprint maps the local Python/SQL pipeline to Microsoft Azure equivalents for cloud deployment discussions. *(Conceptual architecture only—not deployed live on Azure.)*
 
 ```mermaid
 flowchart LR
-    A["Raw POS & Syndicated Drops"] --> B["ADLS Gen2 / Blob Storage\n(raw/ container)"]
-    B --> C["Azure Data Factory (ADF)\n(Scheduled Triggers & Retries)"]
-    C --> D["Azure Databricks (PySpark) / ADF Flows\n(DQ, Deduplication, Upserts, Analytics)"]
+    A["Raw POS & Syndicated Drops"] --> B["ADLS Gen2 / Blob Storage\n(raw/)"]
+    B --> C["Azure Data Factory\n(Triggers & Retries)"]
+    C --> D["Azure Databricks (PySpark) / ADF Flows\n(DQ, Dedup, Upserts, Analytics)"]
     D --> E["ADLS Gen2\n(curated/ & quarantine/)"]
     D --> F["Azure SQL Database\n(Star Schema & audit_pipeline_runs)"]
-    F --> G["Power BI Service\n(Scheduled Refresh & Scorecards)"]
-    F --> H["Azure Monitor & Alerts\n(Job Failure / Variance > 0.1%)"]
+    F --> G["Power BI Service\n(Scheduled Refresh)"]
+    F --> H["Azure Monitor\n(Failure & Variance Alerts)"]
 ```
 
-- **Ingestion & Storage:** Raw POS and syndicated CSV drops land in **Azure Blob Storage / ADLS Gen2** (`raw/`), with validated outputs written to `curated/` and bad/return records routed to `quarantine/`[cite: 6].
-- **Orchestration & Scheduling:** **Azure Data Factory (ADF)** coordinates scheduled ingestion and transformation runs with retry policies and pipeline failure alerts[cite: 6].
-- **Transformation & Compute:** Local `pandas` stages map to **Azure Databricks (PySpark)** or **ADF Data Flows** when scaling across larger multi-market retail volumes[cite: 6].
-- **Serving & BI Layer:** Local relational tables map to **Azure SQL Database** serving **Power BI Service** datasets and executive scorecards[cite: 6].
-- **Monitoring & Alerting:** `audit_pipeline_runs` metrics feed **Azure Monitor** alerts (e.g., email/Teams notifications on job failure or reconciliation variance exceeding `0.1%`)[cite: 6].
-
----
-
-## Resume & JD Alignment Summary
-
-- **Retail & Consumer Healthcare Domain:** POS transactions, syndicated sell-out feeds (Nielsen/IQVIA/IRI-style), promotional lift/discounting, and multi-tier product/store hierarchies[cite: 6].
-- **Data Engineering & Quality:** Python (`pandas`, `numpy`, `sqlalchemy`), SQL star schemas, schema normalization, completeness/uniqueness/business-rule checks, idempotent restatement upserts, source-to-target reconciliation, and audit logging[cite: 6].
-- **Analytics & BI:** Root-cause variance decomposition, 80/20 Pareto prioritization, rolling z-score anomaly detection, MMM-ready weekly aggregation, Power BI (DAX), and Tableau-to-DAX translation[cite: 6].
-- **Cloud Architecture (Target):** Conceptual Azure mapping across ADLS Gen2 / Blob Storage, ADF, Databricks/PySpark, Azure SQL Database, and Azure Monitor[cite: 6].
+| Layer | Local Implementation | Target Azure Equivalent |
+| --- | --- | --- |
+| Ingestion & Storage | `data/raw/`, `curated/`, `quarantine/` | Azure Blob Storage / ADLS Gen2 |
+| Orchestration | Manual / local script trigger | Azure Data Factory (ADF) |
+| Transformation | `pandas` / `numpy` ETL scripts | Azure Databricks (PySpark) / ADF Data Flows |
+| Serving & BI | Relational star schema + scorecard PNG | Azure SQL Database + Power BI Service |
+| Monitoring & Audit | `audit_pipeline_runs` + JSON reports | Azure Monitor + failure/variance alerts |
 
 ---
 
